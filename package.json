@@ -1,0 +1,23 @@
+{
+  "name": "ember-protocol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "余烬协议 EMBER PROTOCOL — 一个在浏览器中运行的高质感科幻 FPS",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "start": "vite --host 127.0.0.1 --port 5173 --open"
+  },
+  "dependencies": {
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0",
+    "vite": "^8.4.3"
+  }
+}
