@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070b11" />
+    <title>余烬协议 · EMBER PROTOCOL</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23070b11'/%3E%3Cpath d='M32 8 54 21v22L32 56 10 43V21z' fill='none' stroke='%23ff9d4d' stroke-width='3'/%3E%3Cpath d='M23 39c0-8 9-10 9-19 6 5 9 12 9 18a9 9 0 1 1-18 1z' fill='%23ff9d4d'/%3E%3C/svg%3E"
+    />
+    <script type="module" crossorigin src="./assets/index-B7AJobbd.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CJB-dB_z.css">
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="游戏画面"></canvas>
+
+    <!-- Cinematic overlays -->
+    <div id="fx-layer" aria-hidden="true">
+      <div id="damage-vignette"></div>
+      <div id="low-health"></div>
+      <div id="cinema-bars"><div class="bar top"></div><div class="bar bottom"></div></div>
+      <div id="flash-layer"></div>
+    </div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-top-left">
+        <div class="minimap-wrap">
+          <canvas id="minimap" width="360" height="360"></canvas>
+          <div class="minimap-frame"></div>
+          <div class="minimap-label"><span>K-7</span> // TAC-MAP</div>
+          <div class="minimap-north">N</div>
+        </div>
+        <div class="mission-panel">
+          <div class="micro-label mission-label">
+            <span class="live-dot"></span> OPERATION EMBER <span class="sep">//</span> 任务目标
+          </div>
+          <div id="objective-list"></div>
+        </div>
+      </div>
+
+      <div id="compass-wrap">
+        <canvas id="compass" width="1000" height="88"></canvas>
+        <div class="compass-caret"></div>
+      </div>
+      <div id="alert-banner" class="hidden">
+        <span class="pulse-dot"></span><span id="alert-text">敌袭警报 // ENEMY CONTACT</span>
+      </div>
+
+      <div id="hud-top-right">
+        <div class="score-panel">
+          <div class="score-line"><span class="micro-label">SCORE // 战绩</span><span id="score-value">000000</span></div>
+          <div class="combo-line">
+            <span id="combo-mult">×1.0</span>
+            <div class="combo-meter"><div id="combo-fill"></div></div>
+            <span id="combo-label">连杀</span>
+          </div>
+        </div>
+        <div id="killfeed"></div>
+      </div>
+
+      <div id="boss-bar" class="hidden">
+        <div class="boss-head">
+          <span class="boss-tag">EXTINCTION CLASS</span>
+          <span class="boss-name">“熔炉”重型指挥单元 · TITAN</span>
+          <span id="boss-hp-text">100%</span>
+        </div>
+        <div class="boss-meter"><div id="boss-hp-fill"></div><div class="boss-ticks"></div></div>
+      </div>
+
+      <div id="hud-bottom-left">
+        <div class="vital-main">
+          <div class="vital-icon">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 3 27 7v8c0 6-4.6 10.6-11 14C9.6 25.6 5 21 5 15V7z" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <path d="M16 9v14M10 15h12" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="vital-body">
+            <div class="vital-row">
+              <span class="micro-label">VITALS // 生命体征</span>
+              <span id="health-value">100</span>
+            </div>
+            <div class="health-bar">
+              <div id="health-fill"></div>
+              <div class="health-segments"></div>
+            </div>
+            <div class="vital-sub">
+              <span id="health-status">状态良好</span><span class="sep">/</span><span>强化骨骼 MK-IV</span>
+            </div>
+          </div>
+        </div>
+        <div class="ability-row">
+          <div class="ability" id="ability-dash">
+            <div class="ability-key">Q</div>
+            <div class="ability-info">
+              <span>相位冲刺</span>
+              <div class="ability-bar"><div id="dash-fill"></div></div>
+            </div>
+          </div>
+          <div class="ability" id="ability-grenade">
+            <div class="ability-key">G</div>
+            <div class="ability-info">
+              <span>破片手雷</span>
+              <div class="grenade-pips" id="grenade-pips"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hud-bottom-right">
+        <div class="weapon-panel">
+          <div class="weapon-head">
+            <span class="micro-label">ACTIVE WEAPON // 当前武器</span><span id="weapon-mode">全自动</span>
+          </div>
+          <div class="weapon-name-row">
+            <div>
+              <div id="weapon-name">VK-7 隼</div>
+              <div id="weapon-name-en">VK-7 FALCON // 5.56 AP</div>
+            </div>
+            <div class="ammo-wrap">
+              <span id="ammo-mag">30</span><span class="ammo-slash">/</span><span id="ammo-reserve">210</span>
+            </div>
+          </div>
+          <div class="ammo-bar"><div id="ammo-fill"></div></div>
+          <div class="weapon-foot">
+            <div id="weapon-slots">
+              <span class="slot active" data-slot="0"><b>1</b> VK-7</span>
+              <span class="slot" data-slot="1"><b>2</b> M9</span>
+            </div>
+            <div id="reload-hint">R 换弹</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="crosshair">
+        <div class="ch ch-top"></div>
+        <div class="ch ch-bottom"></div>
+        <div class="ch ch-left"></div>
+        <div class="ch ch-right"></div>
+        <div class="ch-dot"></div>
+      </div>
+      <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+      <div id="ads-lock" class="hidden"></div>
+
+      <div id="interact-prompt" class="hidden">
+        <div class="interact-key">E</div>
+        <div class="interact-info">
+          <div id="interact-title">按住关闭干扰信标</div>
+          <div class="interact-bar"><div id="interact-fill"></div></div>
+          <div id="interact-sub">保持站位 · HOLD TO INTERACT</div>
+        </div>
+      </div>
+
+      <div id="radio-subtitle" class="hidden">
+        <span class="radio-speaker">指挥部 // COMMAND</span><span id="radio-text"></span>
+      </div>
+      <div id="toast" class="hidden">
+        <div class="toast-kicker" id="toast-kicker">OBJECTIVE UPDATED</div>
+        <div id="toast-title"></div>
+        <div id="toast-sub"></div>
+      </div>
+      <div id="weapon-banner" class="hidden"></div>
+
+      <div id="world-markers"></div>
+      <div id="float-layer"></div>
+      <div id="damage-dirs"></div>
+      <div id="vignette-tint"></div>
+      <div id="hud-scanlines"></div>
+      <div id="hud-corner-hints">
+        <span><b>ESC</b> 暂停</span><span><b>V</b> 近战</span><span><b>1 / 2</b> 切换武器</span>
+      </div>
+    </div>
+
+    <div id="lock-hint" class="hidden">
+      <div class="lock-card">
+        <span class="micro-label">MOUSE RELEASED</span>
+        <strong>点击画面以继续行动</strong>
+        <small>CLICK TO RE-ENGAGE</small>
+      </div>
+    </div>
+
+    <!-- Boot / Loading -->
+    <div id="screen-loading" class="screen">
+      <div class="loading-inner">
+        <div class="loading-mark">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 4 58 19v26L32 60 6 45V19z" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M22 40c0-9 10-11 10-21 7 6 10 13 10 20a10 10 0 1 1-20 1z" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="loading-title">余烬协议 <span>EMBER PROTOCOL</span></div>
+        <div class="loading-sub" id="loading-text">正在接入 K-7 战术网络…</div>
+        <div class="loading-bar"><div id="loading-fill"></div></div>
+        <div class="loading-meta"><span id="loading-pct">0%</span><span>SECURE UPLINK // HELIOS RIFT</span></div>
+      </div>
+    </div>
+
+    <!-- Title screen -->
+    <div id="screen-title" class="screen hidden">
+      <div class="title-shade"></div>
+      <header class="title-top">
+        <div class="title-logo">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 4 58 19v26L32 60 6 45V19z" fill="none" stroke="currentColor" stroke-width="2.4" />
+            <path d="M22 40c0-9 10-11 10-21 7 6 10 13 10 20a10 10 0 1 1-20 1z" fill="currentColor" />
+          </svg>
+          <div>
+            <strong>HELIOS DYNAMICS</strong>
+            <span>TACTICAL RESPONSE DIVISION</span>
+          </div>
+        </div>
+        <div class="title-top-right">
+          <span class="clearance">CLEARANCE <b>OMEGA-3</b></span>
+          <span class="divider"></span>
+          <span class="build">BUILD 07.14.26 // K-7</span>
+        </div>
+      </header>
+
+      <main class="title-main">
+        <div class="title-kicker"><span class="kicker-line"></span> DIRECTIVE 07 // 绝密行动档案</div>
+        <h1 class="title-cn">
+          <span>余烬</span><span class="accent">协议</span>
+        </h1>
+        <div class="title-en">EMBER <em>PROTOCOL</em></div>
+        <div class="title-rule"><span></span><i>K-7 OUTPOST · HELIOS RIFT</i></div>
+        <p class="title-tagline">黄昏之下，钢铁正在苏醒。</p>
+        <p class="title-desc">
+          自治防御网络「铁幕」接管了赫利俄斯裂谷的 K-7 前哨站，三座干扰信标切断了轨道舰队的火力支援。
+          作为唯一切入防线的干员，你必须关闭信标、瓦解指挥中枢，并在余烬熄灭之前终结这场叛乱。
+        </p>
+        <nav class="title-actions" aria-label="主菜单">
+          <button id="btn-start" class="menu-btn primary">
+            <span class="btn-idx">01</span>
+            <span class="btn-label"><b>开始行动</b><small>DEPLOY TO K-7</small></span>
+            <span class="btn-arrow">→</span>
+          </button>
+          <button id="btn-controls" class="menu-btn">
+            <span class="btn-idx">02</span>
+            <span class="btn-label"><b>操作系统</b><small>FIELD MANUAL</small></span>
+            <span class="btn-arrow">→</span>
+          </button>
+          <button id="btn-settings" class="menu-btn">
+            <span class="btn-idx">03</span>
+            <span class="btn-label"><b>系统设置</b><small>SYSTEM SETTINGS</small></span>
+            <span class="btn-arrow">→</span>
+          </button>
+        </nav>
+      </main>
+
+      <aside class="title-brief">
+        <div class="brief-head">
+          <span class="micro-label">MISSION BRIEF</span><span class="brief-code">OP-EMBER-07</span>
+        </div>
+        <div class="brief-loc">
+          <strong>赫利俄斯裂谷</strong>
+          <span>前哨站 K-7 · 当地时间 18:42</span>
+        </div>
+        <div class="brief-divider"></div>
+        <ul class="brief-list">
+          <li><span class="brief-id">A</span><div><b>瘫痪通讯枢纽</b><small>COMMS ARRAY</small></div><em>西侧</em></li>
+          <li><span class="brief-id">B</span><div><b>瘫痪精炼厂</b><small>REFINERY</small></div><em>东侧</em></li>
+          <li><span class="brief-id danger">C</span><div><b>清除指挥中枢</b><small>COMMAND CITADEL</small></div><em>北侧</em></li>
+        </ul>
+        <div class="brief-divider"></div>
+        <div class="brief-stats">
+          <div><span>战区</span><b>开放战场</b></div>
+          <div><span>时长</span><b>10–15 分钟</b></div>
+          <div><span>难度</span><b>标准</b></div>
+        </div>
+        <div class="brief-sign">CMD. E. VOSS <span>// 联合轨道指挥部</span></div>
+      </aside>
+
+      <footer class="title-foot">
+        <div class="foot-left"><span class="live-dot"></span> UPLINK STABLE <span class="sep">//</span> SOL-7 DUSK</div>
+        <div class="foot-right">建议佩戴耳机 · 键鼠操作 · 点击「开始行动」后鼠标将被锁定</div>
+      </footer>
+    </div>
+
+    <!-- Pause -->
+    <div id="screen-pause" class="screen modal hidden">
+      <div class="modal-scrim"></div>
+      <div class="modal-panel pause-panel">
+        <div class="panel-kicker"><span class="micro-label">OPERATION SUSPENDED</span><span class="panel-code">PAUSE</span></div>
+        <h2>行动暂停</h2>
+        <p class="panel-desc">战术链路已冻结。K-7 的战况不会等你太久，干员。</p>
+        <div class="pause-stats">
+          <div><span>当前目标</span><b id="pause-objective">A / B 干扰信标</b></div>
+          <div><span>击杀</span><b id="pause-kills">0</b></div>
+          <div><span>用时</span><b id="pause-time">00:00</b></div>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-resume" class="menu-btn primary compact">
+            <span class="btn-label"><b>继续行动</b><small>RESUME</small></span><span class="btn-arrow">→</span>
+          </button>
+          <button id="btn-pause-settings" class="menu-btn compact"><span class="btn-label"><b>系统设置</b><small>SETTINGS</small></span><span class="btn-arrow">→</span></button>
+          <button id="btn-restart" class="menu-btn compact"><span class="btn-label"><b>重新部署</b><small>RESTART MISSION</small></span><span class="btn-arrow">→</span></button>
+          <button id="btn-quit" class="menu-btn compact danger"><span class="btn-label"><b>退出到主菜单</b><small>ABORT OPERATION</small></span><span class="btn-arrow">→</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="screen-controls" class="screen modal hidden">
+      <div class="modal-scrim"></div>
+      <div class="modal-panel wide">
+        <div class="panel-kicker"><span class="micro-label">FIELD MANUAL</span><span class="panel-code">CTRL-01</span></div>
+        <h2>操作系统</h2>
+        <div class="controls-grid">
+          <div class="control-group">
+            <h3>机动 // MOVEMENT</h3>
+            <div class="control-row"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>移动</span></div>
+            <div class="control-row"><span class="keys"><kbd>Shift</kbd></span><span>战术奔跑</span></div>
+            <div class="control-row"><span class="keys"><kbd>Space</kbd></span><span>跳跃</span></div>
+            <div class="control-row"><span class="keys"><kbd>Ctrl</kbd><kbd>C</kbd></span><span>滑铲 / 蹲伏</span></div>
+            <div class="control-row"><span class="keys"><kbd>Q</kbd></span><span>相位冲刺（4 秒冷却）</span></div>
+          </div>
+          <div class="control-group">
+            <h3>火力 // COMBAT</h3>
+            <div class="control-row"><span class="keys"><kbd class="mouse">LMB</kbd></span><span>开火</span></div>
+            <div class="control-row"><span class="keys"><kbd class="mouse">RMB</kbd></span><span>机瞄 / 全息瞄准</span></div>
+            <div class="control-row"><span class="keys"><kbd>R</kbd></span><span>更换弹匣</span></div>
+            <div class="control-row"><span class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>滚轮</kbd></span><span>切换武器</span></div>
+            <div class="control-row"><span class="keys"><kbd>G</kbd></span><span>投掷破片手雷</span></div>
+            <div class="control-row"><span class="keys"><kbd>V</kbd></span><span>枪托近战</span></div>
+          </div>
+          <div class="control-group">
+            <h3>战术 // TACTICS</h3>
+            <div class="control-row"><span class="keys"><kbd>E</kbd></span><span>按住关闭干扰信标</span></div>
+            <div class="control-row"><span class="keys"><kbd>Esc</kbd></span><span>暂停 / 释放鼠标</span></div>
+            <div class="tip">爆头造成 <b>2.2×</b> 伤害；击毁红色燃料桶可连锁引爆敌群；占点成功后会自动补给弹药并恢复部分生命。</div>
+          </div>
+        </div>
+        <button class="modal-close" data-close="controls">关闭 <span>ESC</span></button>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="screen-settings" class="screen modal hidden">
+      <div class="modal-scrim"></div>
+      <div class="modal-panel wide">
+        <div class="panel-kicker"><span class="micro-label">SYSTEM CONFIGURATION</span><span class="panel-code">CFG-07</span></div>
+        <h2>系统设置</h2>
+        <div class="settings-grid">
+          <div class="setting-group">
+            <h3>输入与视角 // INPUT</h3>
+            <label class="setting-row">
+              <span>鼠标灵敏度 <small>MOUSE SENSITIVITY</small></span>
+              <input type="range" id="set-sens" min="0.4" max="3" step="0.05" value="1.4" />
+              <output id="set-sens-out">1.40</output>
+            </label>
+            <label class="setting-row">
+              <span>视野范围 <small>FIELD OF VIEW</small></span>
+              <input type="range" id="set-fov" min="65" max="100" step="1" value="78" />
+              <output id="set-fov-out">78°</output>
+            </label>
+            <label class="setting-row toggle-row">
+              <span>镜头晃动 <small>CAMERA SHAKE</small></span>
+              <input type="checkbox" id="set-shake" checked />
+              <i class="toggle"></i>
+            </label>
+          </div>
+          <div class="setting-group">
+            <h3>音频 // AUDIO</h3>
+            <label class="setting-row">
+              <span>主音量 <small>MASTER VOLUME</small></span>
+              <input type="range" id="set-master" min="0" max="100" step="1" value="80" />
+              <output id="set-master-out">80</output>
+            </label>
+            <label class="setting-row">
+              <span>音效音量 <small>SFX VOLUME</small></span>
+              <input type="range" id="set-sfx" min="0" max="100" step="1" value="85" />
+              <output id="set-sfx-out">85</output>
+            </label>
+            <label class="setting-row">
+              <span>音乐音量 <small>MUSIC VOLUME</small></span>
+              <input type="range" id="set-music" min="0" max="100" step="1" value="55" />
+              <output id="set-music-out">55</output>
+            </label>
+          </div>
+          <div class="setting-group">
+            <h3>画面 // GRAPHICS</h3>
+            <div class="setting-row stack">
+              <span>画质预设 <small>QUALITY PRESET</small></span>
+              <div class="segmented" id="set-quality">
+                <button data-q="low">流畅</button>
+                <button data-q="medium">均衡</button>
+                <button data-q="high">高</button>
+                <button data-q="ultra">极致</button>
+              </div>
+            </div>
+            <label class="setting-row toggle-row">
+              <span>动态模糊 <small>MOTION BLUR</small></span>
+              <input type="checkbox" id="set-motionblur" checked />
+              <i class="toggle"></i>
+            </label>
+            <button class="text-btn" id="btn-fullscreen">切换全屏 <span>FULLSCREEN</span></button>
+          </div>
+        </div>
+        <div class="settings-note">高画质预设启用全局光照遮蔽、体积感光晕、胶片颗粒与完整动态阴影；极致预设将渲染分辨率提升至 2×。</div>
+        <button class="modal-close" data-close="settings">完成 <span>ESC</span></button>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="screen-result" class="screen hidden">
+      <div class="result-scrim"></div>
+      <div class="result-inner">
+        <div class="result-kicker" id="result-kicker">OPERATION COMPLETE // 行动结束</div>
+        <h2 id="result-title">任务成功</h2>
+        <div class="result-sub" id="result-sub">K-7 前哨站已恢复控制</div>
+        <div class="result-rank-row">
+          <div class="rank-badge"><span class="micro-label">综合评级</span><b id="result-rank">S</b></div>
+          <div class="result-quote" id="result-quote">“干净利落，干员。轨道舰队已重新获得火力窗口。”</div>
+        </div>
+        <div class="result-stats" id="result-stats"></div>
+        <div class="result-actions">
+          <button id="btn-again" class="menu-btn primary"><span class="btn-label"><b>再次部署</b><small>REDEPLOY</small></span><span class="btn-arrow">→</span></button>
+          <button id="btn-result-title" class="menu-btn"><span class="btn-label"><b>返回主菜单</b><small>MAIN MENU</small></span><span class="btn-arrow">→</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rotate-notice" class="hidden"><span>本作需要桌面浏览器与键鼠操作</span></div>
+
+  </body>
+</html>
